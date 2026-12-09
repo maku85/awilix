@@ -381,16 +381,13 @@ function createInjectorProxy<T extends object>(
   injector: InjectorFunction,
 ) {
   const locals = injector(container) as any
-  const keySet = new Set<string | symbol>(Object.keys(container.registrations))
-  for (const s of Object.getOwnPropertySymbols(container.registrations)) {
-    keySet.add(s)
-  }
-  for (const k of Object.keys(locals)) {
-    keySet.add(k)
-  }
-  for (const s of Object.getOwnPropertySymbols(locals)) {
-    keySet.add(s)
-  }
+  // Built on first enumeration only: rolling up registrations is O(n) and most cradles are never enumerated.
+  let keySet: Set<string | symbol> | undefined
+  const getKeySet = () =>
+    (keySet ??= new Set([
+      ...Reflect.ownKeys(container.registrations),
+      ...Reflect.ownKeys(locals),
+    ]))
   // TODO: Lots of duplication here from the container proxy.
   // Need to refactor.
   const proxy = new Proxy(
@@ -420,14 +417,14 @@ function createInjectorProxy<T extends object>(
        * Used for `Object.keys`.
        */
       ownKeys() {
-        return [...keySet]
+        return [...getKeySet()]
       },
 
       /**
        * Used for `Object.keys`.
        */
       getOwnPropertyDescriptor(_target: any, key: string | symbol) {
-        if (keySet.has(key)) {
+        if (getKeySet().has(key)) {
           return {
             enumerable: true,
             configurable: true,

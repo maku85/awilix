@@ -81,6 +81,29 @@ bench.add('injector proxy resolve (200 regs)', () => {
   big.resolve('consumer')
 })
 
+// Common case: the constructor only reads its dependencies, never enumerates the cradle.
+class Reader {
+  injected: any
+  dep: any
+  constructor(cradle: any) {
+    this.injected = cradle.injected
+    this.dep = cradle.dep1
+  }
+}
+
+for (const n of [5, 50, 200]) {
+  const c = createContainer()
+  const regs: Record<string, any> = {}
+  for (let i = 0; i < n; i++) {
+    regs[`dep${i}`] = asValue(i)
+  }
+  regs['reader'] = asClass(Reader).inject(() => ({ injected: true }))
+  c.register(regs)
+  bench.add(`injector proxy resolve, no enumeration (${n} regs)`, () => {
+    c.resolve('reader')
+  })
+}
+
 bench.run().then(() => {
   const { rows, markdown } = formatResults(bench)
   console.log('\n=== Injector Proxy ===')
